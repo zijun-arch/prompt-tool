@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prompt 提示词工具箱 — AI 图片 & 视频生成</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz@14..32&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --bg: #0b0d11;
+            --surface: #14171d;
+            --surface-hover: #1c1f27;
+            --border: #242832;
+            --text: #e8ecf4;
+            --text-dim: #8892a8;
+            --accent: #6c8cff;
+            --accent-glow: #6c8cff33;
+            --orange: #ff7a45;
+            --purple: #a78bfa;
+            --green: #34d399;
+            --radius: 12px;
+            --radius-sm: 8px;
+        }
+        html { font-size: 15px; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+        /* Header */
+        header {
+            padding: 48px 0 32px;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+        }
+        header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        header p {
+            color: var(--text-dim);
+            margin-top: 8px;
+            font-size: 0.95rem;
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            padding: 20px 0;
+            flex-wrap: wrap;
+        }
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-dim);
+            font-size: 0.85rem;
+        }
+        .stat-item .num {
+            color: var(--text);
+            font-weight: 600;
+        }
+        .stat-item .dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .dot-img { background: var(--accent); }
+        .dot-vid { background: var(--orange); }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 4px;
+            margin: 24px 0;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            background: transparent;
+            color: var(--text-dim);
+            font-size: 0.95rem;
+            font-weight: 500;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover { color: var(--text); }
+        .tab-btn.active {
+            background: var(--bg);
+            color: var(--text);
+        }
+        .tab-btn .badge {
+            display: inline-block;
+            background: var(--border);
+            padding: 1px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            margin-left: 6px;
+            color: var(--text-dim);
+        }
+        .tab-btn.active .badge {
+            background: var(--accent-glow);
+            color: var(--accent);
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .controls .info {
+            color: var(--text-dim);
+            font-size: 0.85rem;
+        }
+        .refresh-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 24px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .refresh-btn:hover {
+            background: var(--surface-hover);
+            border-color: var(--accent);
+        }
+        .refresh-btn:active { transform: scale(0.97); }
+        .refresh-btn svg { width: 18px; height: 18px; }
+        .refresh-btn.spinning svg { animation: spin 0.6s linear; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Grid */
+        .prompt-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+        @media (max-width: 800px) {
+            .prompt-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Card */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            transition: all 0.2s;
+            animation: fadeUp 0.3s ease;
+        }
+        .card:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent-glow);
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card .id {
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 600;
+            background: var(--accent-glow);
+            padding: 2px 10px;
+            border-radius: 12px;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+        .card .id.vid { background: #ff7a4533; color: var(--orange); }
+        .card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .card .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 10px 0;
+        }
+        .card .tag {
+            font-size: 0.75rem;
+            padding: 2px 10px;
+            border-radius: 12px;
+            background: var(--bg);
+            color: var(--text-dim);
+        }
+        .card .prompt-text {
+            font-size: 0.88rem;
+            color: var(--text-dim);
+            line-height: 1.65;
+            margin-top: 10px;
+            display: -webkit-box;
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .card .meta {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+        .card .meta .source {
+            background: var(--bg);
+            padding: 2px 10px;
+            border-radius: 12px;
+        }
+        .card .copy-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            padding: 4px 14px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s;
+        }
+        .card .copy-btn:hover {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+        .card .copy-btn.copied {
+            background: var(--green);
+            border-color: var(--green);
+            color: white;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 48px 0 32px;
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            border-top: 1px solid var(--border);
+            margin-top: 48px;
+        }
+        footer a { color: var(--accent); text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 12px 24px;
+            border-radius: var(--radius-sm);
+            color: var(--text);
+            font-size: 0.85rem;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 999;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎨 Prompt 提示词工具箱</h1>
+            <p>精选 AI 图片生成 &amp; 视频生成提示词 — 来自 Prompt123.cn 及全网搜集</p>
+        </header>
+
+        <div class="stats-bar">
+            <span class="stat-item"><span class="dot dot-img"></span> 图片提示词 <span class="num" id="imgCount">0</span></span>
+            <span class="stat-item"><span class="dot dot-vid"></span> 视频提示词 <span class="num" id="vidCount">0</span></span>
+            <span class="stat-item">📤 来源 <span class="num">Prompt123.cn</span></span>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="image" onclick="switchTab('image')">
+                🖼️ 图片生成提示词 <span class="badge" id="imgBadge">10</span>
+            </button>
+            <button class="tab-btn" data-tab="video" onclick="switchTab('video')">
+                🎬 视频生成提示词 <span class="badge" id="vidBadge">10</span>
+            </button>
+        </div>
+
+        <div class="controls">
+            <span class="info" id="displayInfo">随机展示 10 条</span>
+            <button class="refresh-btn" onclick="refreshPrompts()" id="refreshBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+                换一批
+            </button>
+        </div>
+
+        <div class="prompt-grid" id="promptGrid"></div>
+
+        <footer>
+            数据来源 <a href="https://prompt123.cn" target="_blank">Prompt123.cn</a> 及全网搜集 ·
+            刷新后随机展示新提示词 · 点击复制一键使用<br>
+            图片生成适用于 通义万相 / Midjourney / Stable Diffusion / DALL·E 等<br>
+            视频生成适用于 通义万相 Wan / Sora / Runway / Pika 等
+        </footer>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    // ===== DATA =====
+    const ALL_PROMPTS = {"image_prompts": [{"id":"393","title":"全身写实时尚肖像照","category":"人像写真","prompt_cn":"请创作一张现代东亚偶像全身写实时尚肖像照，造型为全黑。作品必须看起来像专业试镜照，而非动漫、角色扮演或奇幻风格","tags":["写实风","电影感","杂志感","时尚"],"source":"prompt123.cn"},{"id":"1705","title":"奇幻水下场景冰棒","category":"产品摄影/场景叙事","prompt_cn":"倾斜的第一人称视角拍摄，一只手握着一支超现实的冰棒。冰棒有着透明的蓝色外壳，里面展现了一个水下场景：一个小潜水员、几条小鱼和漂浮的气泡，还有翻滚的海浪。","tags":["产品摄影","创意","场景叙事","超现实"],"source":"作者 @madpencil_"},{"id":"1704","title":"创意丝绸宇宙","category":"3D手作/质感","prompt_cn":"将一个物体变成柔软的3D丝绸质感物体。整个物体表面包裹着顺滑流动的丝绸面料，带有超现实的褶皱细节、柔和的高光与阴影。物体轻轻漂浮在干净的浅灰色背景中央。","tags":["3D","丝绸","质感","超现实"],"source":"作者 @ZHO_ZHO_ZHO"},{"id":"971","title":"第一人称射击游戏视角","category":"奇幻科幻/场景","prompt_cn":"平视显示器(HUD)叠加层：红色敌人轮廓标识、中央威胁侦测模块、右上角迷你地图、左下角生命值条。文字提示：'警告：4号区域已封锁'。赛博朋克贫民窟雨夜屋顶。","tags":["赛博朋克","游戏","科幻","霓虹"],"source":"作者 @fofrAI"},{"id":"1706","title":"拍立得照片出框效果","category":"3D手作/插画","prompt_cn":"将场景中的角色转化为3D Q版风格，放在一张拍立得照片上，相纸被一只手拿着，照片中的角色正从拍立得照片中走出，突破二维相片边框的视觉效果。","tags":["Q版","3D","出框效果","创意"],"source":"作者 @dotey"},{"id":"1646","title":"镀铬emoji徽章","category":"品牌产品","prompt_cn":"高精度3D渲染图，展示一个金属质感的emoji徽章，固定在竖向的商品卡片上。超光滑的镀铬质感、圆润的3D造型，柔和的反光与干净的阴影。未来主义设计。","tags":["镀铬","产品","3D","极简"],"source":"作者 @egeberkina"},{"id":"1658","title":"水晶球故事场景","category":"3D手作/场景","prompt_cn":"一枚精致的水晶球静静摆放在窗户旁温暖柔和的桌面上，暖色调的阳光轻柔地穿透水晶球，折射出点点金光。水晶球内部呈现一个迷你立体世界，细腻精美梦幻3D景观。","tags":["水晶球","3D","微缩场景","梦幻"],"source":"作者 @dotey"},{"id":"1676","title":"毛茸茸emoji物体","category":"3D手作","prompt_cn":"将平面矢量图标转化为柔软立体毛茸茸的可爱物体。整体造型被浓密毛发完全覆盖，毛发质感极其真实柔和阴影。物体居中悬浮于干净的浅灰色背景中。","tags":["毛茸茸","可爱","3D","治愈"],"source":"作者 @gizakdag"},{"id":"1575","title":"蔷薇少女墙绘","category":"场景叙事/插画","prompt_cn":"超高清晰度摄影质感街头壁画。卡通风女子正面特写头像，神态柔美宁静。墙体顶部被盛开的蔷薇花覆盖，茂密绿叶繁花向外舒展，部分枝条从墙顶垂落而下。","tags":["中国风","街头壁画","蔷薇","唯美"],"source":"作者 @dotey"},{"id":"1696","title":"3D Q版风格转换","category":"3D手作/插画","prompt_cn":"将场景中的角色转化为3D Q版风格，同时保持原本的场景布置和服装造型不变。圆润可爱的3D公仔质感，适合制作盲盒风格或手办效果的图像。","tags":["Q版","3D","盲盒","公仔","潮玩"],"source":"作者 @dotey"},{"id":"805","title":"一次性探索不同的艺术风格","category":"创意灵感","prompt_cn":"将同一主题以多种截然不同的艺术风格同时呈现。例如水彩风、油画风、赛博朋克风、浮世绘风等，形成强烈的视觉对比。适合寻找创意灵感。","tags":["多风格","创意","实验","灵感"],"source":"prompt123.cn"},{"id":"1697","title":"3D情侣珠宝盒摆件","category":"品牌产品/3D","prompt_cn":"精细3D渲染摆件，柔和粉彩色调温馨浪漫展示盒。浅奶油色搭配金色装饰。打开盒盖呈现温暖浪漫场景：两位Q版角色甜蜜相望，盒顶雕刻文字。","tags":["3D","浪漫","展示盒","精致"],"source":"作者 @dotey"}],"video_prompts":[{"id":"v001","title":"草原黄牛漫步","category":"自然场景","prompt_cn":"广袤翠绿草原全景，黄牛悠闲吃草，蓝天白云微风拂过，阳光从云层洒落。镜头缓慢向前推进，超写实摄影风格。15秒。","tags":["自然","草原","动物","宁静"],"source":"Hermes AI 生成"},{"id":"v002","title":"产品360度环绕展示","category":"商业/产品","prompt_cn":"白色简洁桌面，精致产品居中。柔和顶光照明。摄像头从正面开始缓慢环绕产品360度运动，保持对焦清晰。干净背景柔和自然光。5-10秒。","tags":["产品","环绕展示","商业"],"source":"AI视频模板"},{"id":"v003","title":"鲜花绽放延时","category":"自然/延时","prompt_cn":"含苞待放的玫瑰花蕾在金色晨光中缓缓绽放，花瓣舒展，露珠闪烁。背景柔绿森林虚化。高速摄影质感，唯美空灵。10秒。","tags":["花朵","延时","浪漫","绽放"],"source":"AI视频模板"},{"id":"v004","title":"城市雨夜霓虹漫步","category":"场景叙事","prompt_cn":"第一人称穿行赛博朋克雨夜街道。霓虹灯光在湿路面倒映，行人撑伞匆匆，雨滴打镜头。电影感十足。10秒。","tags":["赛博朋克","雨夜","电影感"],"source":"AI视频模板"},{"id":"v005","title":"美食烹饪特写","category":"美食/商业","prompt_cn":"特写镜头，新鲜食材在锅中烹饪。热气升腾油花跳动。明亮灯光浅景深，镜头缓慢推近。5-10秒。","tags":["美食","烹饪","特写","食物"],"source":"AI视频模板"},{"id":"v006","title":"梦幻粒子光效文字","category":"动效/设计","prompt_cn":"深色背景上金色发光粒子汇聚成文字/Logo形状。粒子闪烁温暖光芒，柔和光晕，飘散浮动粒子点缀。5秒。","tags":["粒子","光效","Logo","动感"],"source":"AI视频模板"},{"id":"v007","title":"水墨意境山水动画","category":"中国风/艺术","prompt_cn":"传统水墨画风格动画。墨色在宣纸上晕染，远山层叠云雾缭绕，孤舟江面行进。宣纸纹理效果。10秒。","tags":["水墨","中国风","意境","传统"],"source":"AI视频模板"},{"id":"v008","title":"星空银河延时","category":"自然/延时","prompt_cn":"晴朗夜空银河横跨天际，星星闪烁。前景剪影山脉/树木。镜头缓慢移动展现星空壮丽。10秒。","tags":["星空","银河","延时","夜景"],"source":"AI视频模板"},{"id":"v009","title":"玻璃器皿液体流动","category":"商业/产品","prompt_cn":"高速摄影效果，彩色液体注入透明玻璃杯。液体形成优美弧线落入杯中激起水花气泡。极度慢动作。5秒。","tags":["液体","高速摄影","慢动作"],"source":"AI视频模板"},{"id":"v010","title":"赛博朋克城市飞驰","category":"科幻/场景","prompt_cn":"第一人称高速飞行穿梭未来城市高楼间。霓虹灯光成光轨，飞车穿行，全息广告闪烁。动态模糊。10秒。","tags":["赛博朋克","飞行","高速","科幻"],"source":"AI视频模板"},{"id":"v011","title":"日出云海延时","category":"自然/延时","prompt_cn":"山顶视角云海翻涌，天际线泛金光。太阳缓缓升起染红云海。壮阔自然景观HDR色彩。10秒。","tags":["日出","云海","壮丽","自然"],"source":"AI视频模板"},{"id":"v012","title":"宠物萌趣瞬间","category":"动物/生活","prompt_cn":"可爱猫咪/狗狗在阳光窗台上打盹玩耍。柔和自然光勾勒毛发细节。温馨治愈家庭氛围。8秒。","tags":["宠物","治愈","可爱","阳光"],"source":"AI视频模板"}]};
+
+    let currentTab = 'image';
+
+    function shuffle(a) {
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.random() * (i + 1) | 0;
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function pick10(list) {
+        const shuffled = shuffle([...list]);
+        return shuffled.slice(0, 10);
+    }
+
+    function getTabName(t) {
+        return t === 'image' ? '图片' : '视频';
+    }
+
+    function renderCard(p, isVideo) {
+        const idClass = isVideo ? 'vid' : '';
+        const copyText = p.prompt_cn;
+        return `
+            <div class="card" style="animation-delay: ${Math.random() * 0.15}s">
+                <span class="id ${idClass}">#${p.id}</span>
+                <h3>${p.title}</h3>
+                <div class="tags">
+                    ${p.tags.map(t => `<span class="tag">${t}</span>`).join('')}
+                    <span class="tag">${p.category}</span>
+                </div>
+                <div class="prompt-text">${p.prompt_cn}</div>
+                <div class="meta">
+                    <span class="source">${p.source}</span>
+                    <button class="copy-btn" onclick="copyPrompt(this, '${copyText.replace(/'/g, "\\'")}')">📋 复制</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function render() {
+        const grid = document.getElementById('promptGrid');
+        const isVideo = currentTab === 'video';
+        const pool = isVideo ? ALL_PROMPTS.video_prompts : ALL_PROMPTS.image_prompts;
+        const picked = pick10(pool);
+        grid.innerHTML = picked.map(p => renderCard(p, isVideo)).join('');
+
+        const total = pool.length;
+        document.getElementById('displayInfo').textContent =
+            `随机展示 10 条（共 ${total} 条${getTabName(currentTab)}提示词）`;
+
+        // Update badge
+        document.getElementById('imgBadge').textContent = ALL_PROMPTS.image_prompts.length;
+        document.getElementById('vidBadge').textContent = ALL_PROMPTS.video_prompts.length;
+        document.getElementById('imgCount').textContent = ALL_PROMPTS.image_prompts.length;
+        document.getElementById('vidCount').textContent = ALL_PROMPTS.video_prompts.length;
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+        render();
+    }
+
+    function refreshPrompts() {
+        const btn = document.getElementById('refreshBtn');
+        btn.classList.add('spinning');
+        setTimeout(() => btn.classList.remove('spinning'), 600);
+        render();
+    }
+
+    function copyPrompt(btn, text) {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => {
+                showCopied(btn);
+            }).catch(() => fallbackCopy(text, btn));
+        } else {
+            fallbackCopy(text, btn);
+        }
+    }
+
+    function fallbackCopy(text, btn) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showCopied(btn); } catch(e) {}
+        document.body.removeChild(ta);
+    }
+
+    function showCopied(btn) {
+        btn.textContent = '✅ 已复制';
+        btn.classList.add('copied');
+        setTimeout(() => {
+            btn.textContent = '📋 复制';
+            btn.classList.remove('copied');
+        }, 2000);
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2000);
+    }
+
+    // Init
+    render();
+    </script>
+</body>
+</html>
